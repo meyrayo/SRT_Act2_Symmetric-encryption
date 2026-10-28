@@ -3,9 +3,9 @@
 Actividad realizada por Sergio Almodóvar González y María Belén Muñoz Ortiz
 
 El archivo act2.java contiene la actividad, para su ejecución basta con ejecutar el main del archivo, se abrirá en terminal las opciones disponibles sobre un fichero:
-* 1. Cifrar
-* 2. Descifrar
-* 3. Salir
+* 1 Cifrar
+* 2 Descifrar
+* 3 Salir
 
 Una vez seleccionada la opción te pedirá en caso de cifrado, el archivo a cifrar, el algoritmo de cifrado a usar, y después la frase de paso dos veces.
 En cambio para el descifrado te pedirá el archivo y después la frase de paso.
