@@ -2,9 +2,10 @@ package srt;
 
 import java.util.Scanner;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-
+import java.io.IOException;
 import java.security.SecureRandom;
 
 import javax.crypto.SecretKey;
@@ -15,8 +16,23 @@ import javax.crypto.Cipher;
 import javax.crypto.CipherInputStream;
 import javax.crypto.CipherOutputStream;
 
-public class act2 {
+/**
+ * 
+ * Actividad 2 de Seguridad en Redes Telemáticas: cifrado simétrico en modo PBE.
+ * Cifra y descifra ficheros con un algoritmo simétrico de bloques en modo PBE 
+ * (Password Based Encryption). La clave de sesión se genera a partir de una
+ * frase de paso, un salt aleatorio y un contador de iteraciones. Al fichero
+ * cifrado se le añade una cabecera con la marca, el algoritmo y el salt,  
+ * que es lo que necesitamos para reconocerlo y descifrarlo.
+ * 
+ * @author María Belén Muñoz Ortiz
+ * @author Sergio Almodóvar González
+ */
 
+public class act2 {
+    /**
+     * Número de iteraciones usadas para generar la clave de sesión.
+     */
     static final int ITERACIONES = 1024;
 
     /**
@@ -45,10 +61,10 @@ public class act2 {
     }
 
     /**
-     * Junta el Salt y las iteraciones para el Header
+     * Junta el salt y las iteraciones en los parámetros PBE para el Cipher
      * 
      * @param salt el salt aleatorio
-     * @return Parametros PBE para el Header
+     * @return los parametros PBE para Cipher
      */
     public static PBEParameterSpec generarParametros(byte[] salt) {
         return new PBEParameterSpec(salt, ITERACIONES);
@@ -56,8 +72,8 @@ public class act2 {
 
     // CIFRAR
     /**
-     * Cifra un fichero de entrada y lo guarda en un fichero de salida, usando PBE
-     * con la frase de paso y el algoritmo especificado.
+     * Cifra un fichero de entrada usando PBE con la frase de paso y el 
+     * algoritmo indicados.
      * 
      * @param entrada   nombre del fichero de entrada
      * @param salida    nombre del fichero de salida
@@ -75,7 +91,7 @@ public class act2 {
         FileInputStream fileIn = new FileInputStream(entrada);
         FileOutputStream fileOut = new FileOutputStream(salida);
 
-        // Crear la cabecera con el salt y las iteraciones
+        // Crear la cabecera con el salt
         Header cabecera = new Header(Options.OP_SYMMETRIC_CIPHER, algoritmo,
                 Options.OP_NONE_ALGORITHM, salt);
         cabecera.save(fileOut);
@@ -105,28 +121,47 @@ public class act2 {
     public static void descifrar(String entrada, String salida, char[] frase) throws Exception {
         FileInputStream fileIn = new FileInputStream(entrada);
 
-        Header cabecera = new Header();
-        if (!cabecera.load(fileIn)) {
-            throw new Exception("Error al cargar la cabecera del fichero.");
+        try{
+            Header cabecera = new Header();
+            boolean cabeceraOk;
+            try{
+                cabeceraOk = cabecera.load(fileIn);
+            } catch (Exception e){
+                cabeceraOk = false;
+            }
+            if(!cabeceraOk){
+                throw new Exception("Cabecera no válida.");
+            }
+
+            String algoritmo = cabecera.getAlgorithm1();
+            byte[] salt = cabecera.getData();
+
+            SecretKey clave = generarClave(algoritmo, frase);
+            Cipher c = Cipher.getInstance(algoritmo);
+            c.init(Cipher.DECRYPT_MODE, clave, generarParametros(salt));
+
+            CipherInputStream cis = new CipherInputStream(fileIn, c);
+            FileOutputStream fileOut = new FileOutputStream(salida);
+            boolean ok = false;
+            try{
+                byte[] buffer = new byte[1024];
+                int bytesRead;
+                while ((bytesRead = cis.read(buffer)) != -1) {
+                    fileOut.write(buffer, 0, bytesRead);
+                }
+                ok = true;
+            } catch (IOException e){
+                throw new Exception("Frase de paso incorrecta");
+            } finally {
+                fileOut.close();
+                if(!ok){
+                    new File(salida).delete(); // no dejar el fichero de salida a medias
+                }
+            }
+        } finally {
+            fileIn.close();
         }
-
-        String algoritmo = cabecera.getAlgorithm1();
-        byte[] salt = cabecera.getData();
-
-        SecretKey clave = generarClave(algoritmo, frase);
-        Cipher c = Cipher.getInstance(algoritmo);
-        c.init(Cipher.DECRYPT_MODE, clave, generarParametros(salt));
-
-        CipherInputStream cis = new CipherInputStream(fileIn, c);
-        FileOutputStream fileOut = new FileOutputStream(salida);
-        byte[] buffer = new byte[1024];
-        int bytesRead;
-        while ((bytesRead = cis.read(buffer)) != -1) {
-            fileOut.write(buffer, 0, bytesRead);
-        }
-
-        cis.close();
-        fileOut.close();
+        
     }
 
     /**
@@ -142,6 +177,13 @@ public class act2 {
             return -1;
         }
     }
+
+    /**
+     * Muestra un menú por consola para cifrar o descifrar ficheros hasta
+     * que el usuario elige salir.
+     *
+     * @param args no se usan
+     */
 
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
@@ -185,7 +227,7 @@ public class act2 {
                 // Cifrar
                 try {
                     cifrar(entrada, salida, frase1.toCharArray(), algt);
-                    System.out.println("Fichero cifrado correctamente." + salida);
+                    System.out.println("Fichero cifrado correctamente:" + salida);
                 } catch (Exception e) {
                     System.out.println("Error al cifrar el fichero: " + e.getMessage());
                 }
@@ -201,7 +243,7 @@ public class act2 {
                 // Descifrar
                 try {
                     descifrar(entrada, salida, frase1.toCharArray());
-                    System.out.println("Fichero descifrado correctamente." + salida);
+                    System.out.println("Fichero descifrado correctamente:" + salida);
                 } catch (Exception e) {
                     System.out.println("Error al descifrar el fichero: " + e.getMessage());
                 }
